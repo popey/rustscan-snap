@@ -9,6 +9,7 @@ import re
 import socket
 import subprocess
 import yaml
+from validation import require, validate_metadata
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--binary', type=Path, help='Native rehearsal only')
@@ -27,7 +28,7 @@ def run(label, flags):
     (artifacts / f'{label}.stdout').write_text(p.stdout)
     (artifacts / f'{label}.stderr').write_text(p.stderr)
     report['checks'].append({'name': label, 'exit': p.returncode})
-    assert p.returncode == 0, (label, p.returncode, p.stderr)
+    require(p.returncode == 0, (label, p.returncode, p.stderr))
     return p.stdout
 
 
@@ -35,15 +36,15 @@ try:
     if not args.binary:
         root = Path('/snap/rustscan/current')
         meta = yaml.safe_load((root / 'meta/snap.yaml').read_text())
-        assert (meta['name'], meta['version'], meta['base'], meta['confinement']) == ('rustscan', expected, 'core24', 'strict')
+        validate_metadata(meta, recipe)
         source = (root / 'usr/share/rustscan/source-commit').read_text().strip()
-        assert source == recipe['parts']['rustscan']['source-commit']
+        require(source == recipe['parts']['rustscan']['source-commit'], "Validation failed: source == recipe['parts']['rustscan']['source-commit']")
         report.update(source_commit=source, binary_sha256=hashlib.sha256((root / 'bin/rustscan').read_bytes()).hexdigest())
     version = run('version', ['--version']).strip()
-    assert version.lower() == 'rustscan ' + expected, version
+    require(version.lower() == 'rustscan ' + expected, version)
     report['version'] = expected
     help_text = run('help', ['--help'])
-    assert all(flag in help_text for flag in ('--no-config', '--scripts', '--greppable'))
+    require(all(flag in help_text for flag in ('--no-config', '--scripts', '--greppable')), "Validation failed: all(flag in help_text for flag in ('--no-config', '--scripts', '--greppable'))")
     # Keep both sockets bound so another process cannot claim the closed port.
     # Each repeat gets its own pair; no scan target comes from user config.
     for attempt in range(2):
@@ -57,9 +58,9 @@ try:
                      '--addresses', '127.0.0.1', '--ports', f'{open_port},{closed_port}']
             output = run(f'loopback-{attempt}', flags)
             matches = re.findall(r'127\.0\.0\.1\s*->\s*\[([0-9,\s]*)\]', output)
-            assert len(matches) == 1, output
+            require(len(matches) == 1, output)
             detected = {int(port.strip()) for port in matches[0].split(',') if port.strip()}
-            assert detected == {open_port}, (detected, open_port, closed_port, output)
+            require(detected == {open_port}, (detected, open_port, closed_port, output))
             report['checks'][-1].update(open_port=open_port, closed_port=closed_port, detected=sorted(detected))
     report['passed'] = True
 finally:
