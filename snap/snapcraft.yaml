@@ -1,6 +1,6 @@
 name: rustscan
-base: core22
-version: '2.4.1'
+base: core24
+version: '2.4.1-217-g9379033'
 summary: RustScan
 description: |
   The Modern Port Scanner.
@@ -13,11 +13,11 @@ parts:
   rustscan:
     plugin: rust
     source: https://github.com/RustScan/RustScan.git
-    source-tag: 2.4.1
+    source-commit: 937903340aa6266abb26e93ea3241026b3fd8150
     override-pull: |
       craftctl default
-      # Upstream's 2.4.1 tag still declares 2.3.0 in Cargo.toml. Keep the
-      # embedded CLI version aligned with the release tag we actually build.
+      test "$(git rev-parse HEAD)" = 937903340aa6266abb26e93ea3241026b3fd8150
+      # Keep the embedded CLI version truthful for this development commit.
       python3 - <<'PY'
       import os
       import re
@@ -26,12 +26,22 @@ parts:
       text = path.read_text()
       package = re.search(r'(?ms)^\[package\]\n(.*?)(?=^\[|\Z)', text)
       assert package, 'missing Cargo package section'
-      section, count = re.subn(r'(?m)^version = "[^"]+"$',
-                              'version = "' + os.environ['SNAPCRAFT_PROJECT_VERSION'] + '"',
+      section, count = re.subn(r'(?m)^version = "2\.4\.1"$',
+                              'version = "' + os.environ['CRAFT_PROJECT_VERSION'] + '"',
                               package.group(1))
       assert count == 1, 'ambiguous Cargo package version'
       path.write_text(text[:package.start(1)] + section + text[package.end(1):])
+      lock = Path('Cargo.lock')
+      text, count = re.subn(r'(?m)^(name = "rustscan"\n)version = "2\.4\.1"$',
+                           r'\g<1>version = "' + os.environ['CRAFT_PROJECT_VERSION'] + '"',
+                           lock.read_text())
+      assert count == 1, 'ambiguous Cargo lock package version'
+      lock.write_text(text)
       PY
+    override-build: |
+      craftctl default
+      install -d "$CRAFT_PART_INSTALL/usr/share/rustscan"
+      git rev-parse HEAD > "$CRAFT_PART_INSTALL/usr/share/rustscan/source-commit"
     build-packages:
       - build-essential
       - pkg-config
@@ -43,6 +53,6 @@ apps:
   rustscan:
     command: bin/rustscan
     environment:
-      LD_LIBRARY_PATH: $SNAP/usr/lib/$SNAPCRAFT_ARCH_TRIPLET/blas
+      LD_LIBRARY_PATH: $SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/blas
     plugs:
       - network
