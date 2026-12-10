@@ -19,21 +19,23 @@ parts:
       test "$(git rev-parse HEAD)" = 937903340aa6266abb26e93ea3241026b3fd8150
       # Keep the embedded CLI version truthful for this development commit.
       python3 - <<'PY'
-      import os
       import re
+      import subprocess
       from pathlib import Path
+      version = subprocess.check_output(['craftctl', 'get', 'version'], text=True).strip()
+      assert re.fullmatch(r'2\.4\.1-217-g9379033', version), 'unexpected development version'
       path = Path('Cargo.toml')
       text = path.read_text()
       package = re.search(r'(?ms)^\[package\]\n(.*?)(?=^\[|\Z)', text)
       assert package, 'missing Cargo package section'
       section, count = re.subn(r'(?m)^version = "2\.4\.1"$',
-                              'version = "' + os.environ['CRAFT_PROJECT_VERSION'] + '"',
+                              'version = "' + version + '"',
                               package.group(1))
       assert count == 1, 'ambiguous Cargo package version'
       path.write_text(text[:package.start(1)] + section + text[package.end(1):])
       lock = Path('Cargo.lock')
       text, count = re.subn(r'(?m)^(name = "rustscan"\n)version = "2\.4\.1"$',
-                           r'\g<1>version = "' + os.environ['CRAFT_PROJECT_VERSION'] + '"',
+                           r'\g<1>version = "' + version + '"',
                            lock.read_text())
       assert count == 1, 'ambiguous Cargo lock package version'
       lock.write_text(text)
