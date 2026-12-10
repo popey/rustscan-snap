@@ -8,12 +8,15 @@ from pathlib import Path
 import re
 import socket
 import subprocess
-import yaml
 from validation import require, validate_metadata
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--binary', type=Path, help='Native rehearsal only')
 args = parser.parse_args()
+try:
+    import yaml
+except ImportError:
+    raise SystemExit('PyYAML is required in both modes to read the recipe; on Ubuntu install python3-yaml.')
 recipe = yaml.safe_load(Path('snap/snapcraft.yaml').read_text())
 expected = recipe['version']
 command = [str(args.binary.resolve())] if args.binary else ['snap', 'run', 'rustscan']
@@ -65,4 +68,5 @@ try:
     report['passed'] = True
 finally:
     (artifacts / 'result.json').write_text(json.dumps(report, indent=2) + '\n')
-print('Installed identity and repeated open/closed loopback port checks passed')
+print('Native version and repeated open/closed loopback port checks passed' if args.binary
+      else 'Installed identity and repeated open/closed loopback port checks passed')

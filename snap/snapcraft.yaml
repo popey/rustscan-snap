@@ -23,21 +23,27 @@ parts:
       import subprocess
       from pathlib import Path
       version = subprocess.check_output(['craftctl', 'get', 'version'], text=True).strip()
-      assert re.fullmatch(r'2\.4\.1-217-g9379033', version), 'unexpected development version'
+      if not re.fullmatch(r'2\.4\.1-217-g9379033', version):
+          raise RuntimeError('unexpected development version')
       path = Path('Cargo.toml')
       text = path.read_text()
       package = re.search(r'(?ms)^\[package\]\n(.*?)(?=^\[|\Z)', text)
-      assert package, 'missing Cargo package section'
+      if not package:
+          raise RuntimeError('missing Cargo package section')
       section, count = re.subn(r'(?m)^version = "2\.4\.1"$',
                               'version = "' + version + '"',
                               package.group(1))
-      assert count == 1, 'ambiguous Cargo package version'
-      path.write_text(text[:package.start(1)] + section + text[package.end(1):])
+      if count != 1:
+          raise RuntimeError('ambiguous Cargo package version')
+      manifest_text = text[:package.start(1)] + section + text[package.end(1):]
       lock = Path('Cargo.lock')
       text, count = re.subn(r'(?m)^(name = "rustscan"\n)version = "2\.4\.1"$',
                            r'\g<1>version = "' + version + '"',
                            lock.read_text())
-      assert count == 1, 'ambiguous Cargo lock package version'
+      if count != 1:
+          raise RuntimeError('ambiguous Cargo lock package version')
+      # Validate both files before changing either of them.
+      path.write_text(manifest_text)
       lock.write_text(text)
       PY
     override-build: |

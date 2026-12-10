@@ -42,5 +42,10 @@ port twice. Every target is test-owned and on `127.0.0.1`; `--no-config` and
 `--scripts none` prevent user configuration or external scan scripts from
 changing the target. Evidence is retained alongside the snap.
 
+Both installed validation and native rehearsal require Python 3 and PyYAML:
+on Ubuntu, install `python3-yaml` with `sudo apt-get install python3-yaml`.
+Both modes read the recipe's expected CLI version; installed mode additionally
+checks the installed snap metadata and source receipt.
+
 `python3 scripts/smoke-test.py --binary /path/to/rustscan` is a native rehearsal
 only. Installed runtime CI covers amd64.

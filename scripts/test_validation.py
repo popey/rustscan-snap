@@ -11,6 +11,19 @@ from validation import validate_metadata
 
 
 class ValidationTests(unittest.TestCase):
+    def test_missing_yaml_has_actionable_error_and_help_still_works(self):
+        harness = Path(__file__).with_name('smoke-test.py').resolve()
+        # -S removes site packages without changing the host installation.
+        p = subprocess.run([sys.executable, '-S', str(harness), '--binary', '/unused'],
+                           text=True, capture_output=True, timeout=10)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn('PyYAML is required in both modes', p.stderr)
+        self.assertIn('python3-yaml', p.stderr)
+        help_result = subprocess.run([sys.executable, '-S', str(harness), '--help'],
+                                     text=True, capture_output=True, timeout=10)
+        self.assertEqual(help_result.returncode, 0, help_result.stderr)
+        self.assertIn('--binary', help_result.stdout)
+
     def test_grade_mismatch_is_rejected(self):
         recipe = dict(name='rustscan', version='2.4.1-217-g9379033',
                       base='core24', confinement='strict', grade='stable')
